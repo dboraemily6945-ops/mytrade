@@ -5,6 +5,7 @@ import logging
 import os
 import sys
 
+from .chart import update_category_chart
 from .kst import now_kst, setup_logging
 from .notion_client import Notion
 from .sync import run
@@ -23,10 +24,13 @@ def main(argv: list[str] | None = None) -> int:
     if not token:
         log.error("환경변수 NOTION_TOKEN 이 필요합니다.")
         return 2
-    page_id = os.environ.get("NOTION_PAGE_ID", DEFAULT_PAGE_ID)
+    page_id = os.environ.get("NOTION_PAGE_ID") or DEFAULT_PAGE_ID
 
     log.info("동기화 시작 (%s)", now_kst().strftime("%Y-%m-%d %H:%M KST"))
-    result = run(Notion(token, dry_run=args.dry_run), page_id)
+    nt = Notion(token, dry_run=args.dry_run)
+    result = run(nt, page_id)
+    # 보유주식 DB 갱신이 끝난 뒤 같은 실행에서 분류별 비율 이미지도 갱신한다.
+    result.update(update_category_chart(nt, page_id, os.environ.get("MYCHART_TOKEN")))
     log.info("완료: %s", result)
     return 0
 

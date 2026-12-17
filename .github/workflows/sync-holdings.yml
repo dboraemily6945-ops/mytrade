@@ -1,0 +1,30 @@
+name: sync-holdings
+
+on:
+  # 매시 30분 자동 실행(GitHub cron은 UTC 기준이지만 30분 간격이라 KST와 동일하게 매시 30분).
+  # 변경 여부를 판단하지 않고 매번 매매일지 전체를 다시 읽어 보유주식 재계산 + 가격 재조회를 함께 처리한다.
+  schedule:
+    - cron: "30 * * * *"
+  # 등록 직후 바로 반영하고 싶을 때: Actions 화면에서 Run workflow 로 수동 실행
+  workflow_dispatch:
+
+concurrency:
+  group: sync-holdings
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Run sync
+        env:
+          NOTION_TOKEN: ${{ secrets.NOTION_TOKEN }}
+          NOTION_PAGE_ID: ${{ vars.NOTION_PAGE_ID }}
+        run: python -m mytrade
